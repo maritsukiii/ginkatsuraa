@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <!-- Добавил viewport-fit=cover для поддержки челок и безрамочных экранов -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ГинКацура</title>
+    <style>
+        /* Скрываем скроллбары */
+        * { scrollbar-width: none; -ms-overflow-style: none; }
+        *::-webkit-scrollbar { display: none; }
+
+        :root {
+            --bg-color: #121212;
+            --bar-color: rgba(30, 30, 30, 0.9); /* Сделал чуть прозрачным */
+            --accent-color: #c549d3;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            /* Исправление для мобильных браузеров (Dynamic Viewport Height) */
+            height: 100dvh; 
+            overflow: hidden;
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+
+        #reader-area {
+            flex: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center; 
+            background-color: #000;
+            overflow-y: auto;
+            overflow-x: hidden;
+            touch-action: pan-y;
+            cursor: pointer;
+            /* ВАЖНО: Добавил отступ снизу, чтобы картинка не пряталась за кнопками */
+            padding-bottom: 100px; 
+            box-sizing: border-box;
+        }
+
+        #manga-img {
+            display: block;
+            transition: opacity 0.15s ease-out;
+            -webkit-user-drag: none; 
+            max-width: 100%;
+            height: auto;
+            max-height: 100vh; 
+            object-fit: contain;
+        }
+
+        /* --- НОВЫЙ СТИЛЬ КНОПОК (ПЛАВАЮЩАЯ ПАНЕЛЬ) --- */
+        .controls {
+            position: fixed; /* Фиксируем поверх всего */
+            bottom: 30px;    /* Приподнимаем от низа экрана */
+            left: 50%;
+            transform: translateX(-50%); /* Центрируем по горизонтали */
+            
+            background-color: var(--bar-color);
+            padding: 10px 20px;
+            
+            /* Делаем панель красивой капсулой */
+            border-radius: 50px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            
+            /* Учитываем безопасные зоны телефона (челки/жесты) */
+            margin-bottom: env(safe-area-inset-bottom);
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            width: 45px;       /* Чуть компактнее */
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            /* Запрет выделения при тапе */
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:active { transform: scale(0.95); }
+        button:disabled { background-color: #444; opacity: 0.5; }
+
+        .page-counter {
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+            min-width: 50px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* АДАПТИВНОСТЬ */
+        @media (max-width: 768px) {
+            #reader-area {
+                align-items: flex-start; 
+            }
+            #manga-img {
+                width: 100%;       
+                max-height: none;  
+                height: auto;      
+            }
+            /* На телефоне панель пошире */
+            .controls {
+                width: 80%;
+                max-width: 300px;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="reader-area">
+        <img id="manga-img" src="" alt="хз, страница">
+    </div>
+
+    <div class="controls">
+        <button id="btn-prev" onclick="prevPage()">‹</button>
+        <div class="page-counter" id="bottom-counter">1 / 4</div>
+        <button id="btn-next" onclick="nextPage()">›</button>
+    </div>
+
+    <script>
+        // === НАСТРОЙКИ ===
+        const mangaTitle = "ГинКацура"; 
+        const totalPages = 4;             
+        const fileExtension = ".jpg";     
+        const folderPath = "img/";        
+        // =================
+
+        let currentPage = 1;
+        const imgElement = document.getElementById('manga-img');
+        const bottomCounter = document.getElementById('bottom-counter'); 
+        const readerArea = document.getElementById('reader-area');
+        
+        document.title = mangaTitle;
+
+        imgElement.onerror = function() {
+             console.error("Ошибка загрузки: " + imgElement.src);
+        };
+
+        function showPage(page) {
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
+
+            currentPage = page;
+            
+            imgElement.style.opacity = 0.3;
+            setTimeout(() => {
+                imgElement.src = `${folderPath}${currentPage}${fileExtension}`;
+                readerArea.scrollTop = 0;
+            }, 50);
+
+            imgElement.onload = () => {
+                imgElement.style.opacity = 1;
+            };
+
+            bottomCounter.textContent = `${currentPage} / ${totalPages}`;
+            document.getElementById('btn-prev').disabled = (currentPage === 1);
+            document.getElementById('btn-next').disabled = (currentPage === totalPages);
+
+            if (currentPage < totalPages) {
+                const preload = new Image();
+                preload.src = `${folderPath}${currentPage + 1}${fileExtension}`;
+            }
+        }
+
+        function nextPage() { showPage(currentPage + 1); }
+        function prevPage() { showPage(currentPage - 1); }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === "ArrowRight" || e.key === "Space") nextPage();
+            if (e.key === "ArrowLeft") prevPage();
+        });
+
+        // СВАЙПЫ
+        let startX = 0;
+        let startY = 0;
+        let isMouseDown = false;
+
+        function handleStart(x, y) {
+            startX = x;
+            startY = y;
+            isMouseDown = true;
+        }
+
+        function handleEnd(x, y) {
+            if (!isMouseDown) return;
+            isMouseDown = false;
+            
+            const diffX = x - startX;
+            const diffY = y - startY; 
+            
+            if (Math.abs(diffY) > 50) return; // Игнорируем вертикальный скролл
+
+            const threshold = 50; 
+            if (Math.abs(diffX) > threshold) {
+                if (diffX < 0) nextPage(); 
+                else prevPage();          
+            } 
+            else {
+                if (Math.abs(diffX) < 10 && Math.abs(diffY) < 10) {
+                    const screenWidth = window.innerWidth;
+                    if (x > screenWidth / 2) nextPage();
+                    else prevPage();
+                }
+            }
+        }
+
+        readerArea.addEventListener('touchstart', (e) => handleStart(e.changedTouches[0].screenX, e.changedTouches[0].screenY), {passive: true});
+        readerArea.addEventListener('touchend', (e) => handleEnd(e.changedTouches[0].screenX, e.changedTouches[0].screenY));
+        readerArea.addEventListener('mousedown', (e) => handleStart(e.clientX, e.clientY));
+        readerArea.addEventListener('mouseup', (e) => handleEnd(e.clientX, e.clientY));
+        readerArea.addEventListener('mouseleave', () => { isMouseDown = false; });
+
+        showPage(currentPage);
+    </script>
+</body>
+</html>
